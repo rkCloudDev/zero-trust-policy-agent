@@ -1,6 +1,15 @@
 """Zero Trust Policy Agent - NL -> Validated Policy JSON"""
 import json, re
 
+def decide_status(policy: dict, risks: list) -> str:
+    raw = policy["raw_request"].lower()
+    # Hard guardrail: contractor + prod = never auto-approve
+    if "contractor" in raw and "prod" in raw:
+        return "DENIED_REQUIRES_APPROVAL"
+    if risks:
+        return "APPROVED_WITH_WARNINGS"
+    return "APPROVED"
+
 def parse_request(request: str) -> dict:
     """Simple parser - in production this would be an LLM call."""
     request_lower = request.lower()
@@ -27,7 +36,7 @@ def validate_policy(policy: dict) -> list:
 def generate_policy(request: str) -> dict:
     policy = parse_request(request)
     risks = validate_policy(policy)
-    result = {"policy": policy, "risks": risks, "status": "APPROVED_WITH_WARNINGS" if risks else "APPROVED"}
+    result = {"policy": policy, "risks": risks, "status": decide_status(policy, risks)}
     print(json.dumps(result, indent=2))
     return result
 
